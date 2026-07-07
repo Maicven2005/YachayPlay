@@ -1,0 +1,30 @@
+{
+  "name": "yachayplay-backend",
+  "version": "1.0.0",
+  "description": "YachayPlay API — Plataforma educativa bilingüe Quechua-Español para Huánuco",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "frontend": "node ../frontend/dev-server.cjs"
+  },
+  "keywords": ["educacion", "quechua", "huanuco", "gamificacion"],
+  "author": "YachayPlay Team — UNHEVAL",
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "express-validator": "^7.2.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "uuid": "^10.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  }
+}
