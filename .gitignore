@@ -10,5 +10,7 @@ pnpm-debug.log*
 coverage/
 dist/
 build/
+frontend/*.log
+frontend/*.err
 
-{src/
+[{]src/
