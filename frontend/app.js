@@ -487,20 +487,20 @@ async function startGame() {
 
 async function loadExercises(type, studentId) {
   if (!state.auth?.token || state.auth.demo || studentId?.startsWith("demo-")) {
-    return demoExercises.filter((item) => item.tipo === type || (type === "escritura" && item.tipo === "lectura"));
+    return normalizeExercises(demoExercises.filter((item) => item.tipo === type || (type === "escritura" && item.tipo === "lectura")));
   }
   try {
     const data = await api(`/ejercicios/adaptativo/${studentId}?tipo=${encodeURIComponent(type)}`, { auth: false });
-    return data.ejercicios?.length ? data.ejercicios : demoExercises.filter((item) => item.tipo === type);
+    return data.ejercicios?.length ? normalizeExercises(data.ejercicios) : normalizeExercises(demoExercises.filter((item) => item.tipo === type));
   } catch {
-    return demoExercises.filter((item) => item.tipo === type);
+    return normalizeExercises(demoExercises.filter((item) => item.tipo === type));
   }
 }
 
 function answerQuestion(index) {
   const exercise = currentExercise();
   const answer = exercise.opciones[index];
-  const correct = Boolean(answer?.correcto);
+  const correct = answer?.correcto === true;
   const nextStreak = correct ? state.game.streak + 1 : Math.min(state.game.streak - 1, 0);
   let nextLevel = state.game.level;
   let feedback = correct ? "Allin! Respuesta correcta." : "Intentemos con calma. Mira la pista en quechua y vuelve a practicar.";
@@ -607,10 +607,16 @@ async function generateExercise(event) {
   result.textContent = "Generando...";
   try {
     const data = await api("/ia/ejercicio", { method: "POST", body: payload, auth: false });
+    data.ejercicio = normalizeExercise(data.ejercicio);
     result.className = "";
-    result.innerHTML = `<div class="question"><strong>${escapeHTML(data.ejercicio.pregunta_es)}</strong><em>${escapeHTML(data.ejercicio.pregunta_qu || data.contexto_usado || "")}</em></div>`;
+    const optionsHtml = data.ejercicio.opciones.map((option) => '<div class="answer ' + (option.correcto ? 'correct' : '') + '" style="cursor:default">' + escapeHTML(option.texto_es || "") + '</div>').join("");
+    result.className = "";
+    result.innerHTML = '<div class="question"><strong>' + escapeHTML(data.ejercicio.pregunta_es) + '</strong><em>' + escapeHTML(data.ejercicio.pregunta_qu || data.contexto_usado || "") + '</em></div><div class="answer-grid" style="margin-top:14px">' + optionsHtml + '</div><div class="feedback">' + escapeHTML(data.generado_por || "Yachay AI") + '</div>';
   } catch (error) {
-    result.textContent = error.message || "La IA no respondio. Revisa ANTHROPIC_API_KEY o usa el banco local.";
+    const fallbackExercise = normalizeExercise(demoExercises.find((item) => item.tipo === payload.tipo) || demoExercises[0]);
+    const fallbackOptionsHtml = fallbackExercise.opciones.map((option) => '<div class="answer ' + (option.correcto ? 'correct' : '') + '" style="cursor:default">' + escapeHTML(option.texto_es || "") + '</div>').join("");
+    result.className = "";
+    result.innerHTML = '<div class="question"><strong>' + escapeHTML(fallbackExercise.pregunta_es) + '</strong><em>' + escapeHTML(fallbackExercise.pregunta_qu || "Banco local") + '</em></div><div class="answer-grid" style="margin-top:14px">' + fallbackOptionsHtml + '</div><div class="feedback">' + escapeHTML(error.message || "Banco local") + '</div>';
   }
 }
 
@@ -712,6 +718,29 @@ function gameTypeButton(type, label) {
 
 function gameTitle(type) {
   return { matematica: "Aventura de numeros", lectura: "Reto de lectura", escritura: "Palabras del valle" }[type];
+}
+
+function normalizeExercises(exercises) {
+  return (exercises || []).map(normalizeExercise).filter((exercise) => exercise.opciones.length > 0);
+}
+
+function normalizeExercise(exercise) {
+  const options = Array.isArray(exercise?.opciones) ? exercise.opciones : [];
+  const normalizedOptions = options.map((option) => ({
+    ...option,
+    texto_es: option?.texto_es || option?.texto_qu || option?.texto || "",
+    correcto: option?.correcto === true || option?.correcto === "true"
+  }));
+  let correctIndex = normalizedOptions.findIndex((option) => option.correcto);
+  if (correctIndex === -1) correctIndex = 0;
+
+  return {
+    ...exercise,
+    opciones: normalizedOptions.map((option, index) => ({
+      ...option,
+      correcto: index === correctIndex
+    }))
+  };
 }
 
 function queue() {
